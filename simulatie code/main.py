@@ -4,6 +4,7 @@ import motoren
 
 # --- Instellingen ---
 MIN_DRAAI_TIJD = 1000 # Minimale draaitijd in ms
+MIN_UITLIJN_TIJD = 500 # Minimale uitlijntijd in ms
 AFSTAND_VRIJ = 15      # Vrije ruimte vooruit om te stoppen met draaien
 AFSTAND_ZIJ = 20       # Vrije ruimte links/rechts om af te slaan
 AFSTAND_BOCHT = 11     # Vangnet: start bocht als de robot dicht bij een muur komt
@@ -16,6 +17,7 @@ draaien_links = False
 uitlijnen_na_rechts = False
 uitlijnen_na_links = False
 start_draai_tijd = 0
+start_uitlijn_tijd = 0
 
 display.off()
 motoren.stoppen()
@@ -44,6 +46,7 @@ while True:
                 motoren.remmen()
                 draaien_rechts = False
                 uitlijnen_na_rechts = True
+                start_uitlijn_tijd = running_time()
             else:
                 motoren.rechts_draaien()
 
@@ -53,13 +56,15 @@ while True:
                 motoren.remmen()
                 draaien_links = False
                 uitlijnen_na_links = True
+                start_uitlijn_tijd = running_time()
             else:
                 motoren.links_draaien()
 
         # 3. Rechtzetten na een rechterbocht.
         # De linkersensor raakt bij deze bocht als eerste de lijn.
         elif uitlijnen_na_rechts:
-            if links == 0 and rechts == 0:
+            if (links == 0 and rechts == 0 and
+                    running_time() - start_uitlijn_tijd >= MIN_UITLIJN_TIJD):
                 motoren.remmen()
                 uitlijnen_na_rechts = False
             elif links == 1 and rechts == 0:
@@ -72,7 +77,8 @@ while True:
         # 4. Rechtzetten na een linkerbocht.
         # De rechtersensor raakt bij deze bocht als eerste de lijn.
         elif uitlijnen_na_links:
-            if links == 0 and rechts == 0:
+            if (links == 0 and rechts == 0 and
+                    running_time() - start_uitlijn_tijd >= MIN_UITLIJN_TIJD):
                 motoren.remmen()
                 uitlijnen_na_links = False
             elif links == 1 and rechts == 0:
