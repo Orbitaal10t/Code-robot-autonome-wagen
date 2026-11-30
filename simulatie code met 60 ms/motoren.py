@@ -9,15 +9,15 @@ freqeuntie = 500
 periode = 1000000 // freqeuntie
 
 # --- Snelheid- en reminstellingen ---
-v = 800            # Normale snelheid vooruit
-B = 700            # Snelheid binnenwiel bij bijsturen
+v = 700            # Normale snelheid vooruit
+B = 625            # Snelheid binnenwiel bij bijsturen
 l = 400            # Langzaam vooruit
 D1 = 400  
 D2  =300        # Draaisnelheid (2 wielen tegengesteld)
-U1 = 300  
+U1 = 0 
 U2 = 400         # Uitlijnsnelheid (1 wiel vooruit)
 REM_KRACHT = 1000  # Sterkte van de actieve rempuls (max 1023)
-REM_TIJD = 10      # Duur van de rempuls in ms
+REM_TIJD = 20      # Duur van de rempuls in ms
 
 motor_pinnen = [rv, ra, lv, la]
 for pin in motor_pinnen:
