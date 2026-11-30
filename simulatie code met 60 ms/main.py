@@ -7,7 +7,6 @@ MIN_DRAAI_TIJD = 1000 # Minimale draaitijd in ms
 MIN_UITLIJN_TIJD = 500 # Minimale uitlijntijd in ms
 AFSTAND_VRIJ = 15      # Vrije ruimte vooruit om te stoppen met draaien
 AFSTAND_ZIJ = 20       # Vrije ruimte links/rechts om af te slaan
-AFSTAND_BOCHT = 11     # Vangnet: start bocht als de robot dicht bij een muur komt
 AFSTAND_STOP = 5      # Noodstop-afstand voor obstakels
 
 # --- Statusvariabelen ---
@@ -118,4 +117,3 @@ while True:
 
         elif links == 0 and rechts == 1:
             motoren.rechts_bijsturen()
-
