@@ -66,7 +66,10 @@ def lees_stappen():
                4: '4. Rechtzetten na linkerbocht', 5: '5. Kruispunt', 6: '6. Normaal lijnvolgen'}
     try:
         with open('main.py') as bestand:
-            for regel in bestand:
+            while True:     # micro:bit kan geen 'for regel in bestand', wel readline()
+                regel = bestand.readline()
+                if not regel:
+                    break
                 tekst = regel.strip()
                 if tekst.startswith('#'):
                     tekst = tekst[1:].strip()

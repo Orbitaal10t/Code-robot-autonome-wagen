@@ -41,7 +41,10 @@ def lees_toestanden():
     teksten = {1: '1. draaien', 2: '2. stoppen', 3: '3. kruising', 4: '4. lijnen volgen'}
     try:
         with open('main.py') as f:
-            for regel in f:
+            while True:     # micro:bit kan geen 'for regel in bestand', wel readline()
+                regel = f.readline()
+                if not regel:
+                    break
                 t = regel.strip()
                 if t.startswith('#'):
                     t = t[1:].strip()
