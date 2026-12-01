@@ -11,6 +11,20 @@ Sleep `verzender/wagen_met_radio.hex` naar de micro:bit, of zet alle vier de bes
 
 Knop A = start, knop B = stop, net als zonder radio.
 
+`wagen_met_radio.hex` is alleen voor de micro:bit **V2**. De vier bestanden zijn samen ruim 18 kB en
+het bestandssysteem van MicroPython heeft ongeveer 20 kB, dus er is weinig ruimte over.
+
+### Hoe communicatie.py werkt zonder de andere bestanden te veranderen
+- Knop A en B in `main.py` worden vervangen door "slimme knoppen". `main.py` vraagt elke ronde
+  `button_a.was_pressed()`; op dat moment leest `communicatie.py` de radio en verstuurt hij een bericht
+  als het tijd is. Een START/STOP van de website telt als een druk op knop A/B.
+- De functies in `sensoren.py` en `motoren.py` krijgen een "jasje": ze doen precies hetzelfde als eerst,
+  maar onthouden ook wat ze gemeten of gedaan hebben. Nieuwe motorfuncties krijgen er vanzelf een.
+- Of de wagen rijdt, draait of uitlijnt, leest hij direct uit `main.py`
+  (`uitvoeren`, `draaien_rechts`, `draaien_links`, `uitlijnen_na_rechts`, `uitlijnen_na_links`).
+- Een fout in de radio laat de wagen nooit stoppen (try/except).
+- Alleen `main.py` start vanzelf op een micro:bit, daarom is die ene regel `import communicatie` nodig.
+
 ## ontvanger (micro:bit aan de computer)
 Sleep `ontvanger/ontvanger.hex` naar de tweede micro:bit en laat hem met USB aan de computer zitten.
 Open https://htools.nl/robot in Chrome of Edge en klik op "Verbinden".
