@@ -81,8 +81,9 @@ while True:
         lang_genoeg = running_time() - draai_start >= MIN_DRAAITIJD  # True wanneer lang genoeg gedraaid
         # zo wordt de evt lijn waar hij op zit genegeerd
         # daarna draaien tot de lijn weer goed onder de wagen ligt
-        if lang_genoeg and lijn_rechts == 1 and lijn_links == 0 and afstand_vooruit >= 15:
-            motoren.stoppen()
+        # -1 (geen echo) = niets binnen 51 cm, dus ook vrij: anders draait hij op een open baan door
+        if lang_genoeg and lijn_rechts == 1 and lijn_links == 0 and (afstand_vooruit >= 15 or afstand_vooruit < 0):
+            motoren.remmen()        # meteen stilstaan, niet doordraaien
             draaien = None
             sleep(MOMENT_WEGHALEN)  # het volledige moment er uit halen
         else:
@@ -92,8 +93,8 @@ while True:
         lang_genoeg = running_time() - draai_start >= MIN_DRAAITIJD  # True wanneer lang genoeg gedraaid
         # zo wordt de evt lijn waar hij op zit genegeerd
         # daarna draaien tot de lijn weer goed onder de wagen ligt
-        if lang_genoeg and lijn_links == 1 and lijn_rechts == 0 and afstand_vooruit >= 15:
-            motoren.stoppen()
+        if lang_genoeg and lijn_links == 1 and lijn_rechts == 0 and (afstand_vooruit >= 15 or afstand_vooruit < 0):
+            motoren.remmen()        # meteen stilstaan, niet doordraaien
             draaien = None
             sleep(MOMENT_WEGHALEN)
         else:

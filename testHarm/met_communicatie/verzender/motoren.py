@@ -18,6 +18,7 @@ SNEL_PROCENT = 60       # normaal vooruit
 BIJSTUREN_PROCENT = 30  # langzame kant bij bijsturen
 DRAAIEN_PROCENT = 30    # snelheid bij draaien op de plek
 ACHTERUIT_PROCENT = 30  # snelheid bij achteruit rijden (rustig, er staat een muur voor)
+REM_TIJD = 30           # in ms, zo lang alle pinnen hoog bij remmen
 
 # omrekeningen:
 # omrekenen van duty-cycle in % naar PWM-waarde (0 t/m 1023)
@@ -52,7 +53,15 @@ def rechts_bijsturen():
     motoren(BIJSTUREN, SNEL, 0, 0)
 
 def stoppen():
+    # motoren uit, de wagen rolt nog even uit
     motoren(0, 0, 0, 0)
+
+def remmen():
+    # alle pinnen hoog: de motoren worden kortgesloten en staan meteen stil,
+    # daarna uit. Zelfde als in de simulatiecode (REM_KRACHT/REM_TIJD).
+    motoren(1023, 1023, 1023, 1023)
+    sleep(REM_TIJD)
+    stoppen()
 
 def rechts_draaien():
     # links vooruit, rechts achteruit: draaien op de plek naar rechts
