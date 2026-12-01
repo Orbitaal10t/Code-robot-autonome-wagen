@@ -26,6 +26,10 @@ het bestandssysteem van MicroPython heeft ongeveer 20 kB, dus er is weinig ruimt
 - Alleen `main.py` start vanzelf op een micro:bit, daarom is die ene regel `import communicatie` nodig.
 
 ## ontvanger (micro:bit aan de computer)
+**Eén ontvanger voor beide wagens:** `testHarm/met_communicatie/ontvanger/` en `simulatie code met 60 ms/met_communicatie/ontvanger/`
+zijn precies gelijk. Flash de ontvanger één keer; wisselen tussen de testHarm-code en de simulatiecode = alleen de hex op de wagen wisselen.
+Pas je de ontvanger aan, doe dat dan in beide mappen (of houd groep, kanaal en berichtlengte 128 gelijk in beide `communicatie.py`).
+
 Sleep `ontvanger/ontvanger.hex` naar de tweede micro:bit en laat hem met USB aan de computer zitten.
 Open https://htools.nl/robot in Chrome of Edge en klik op "Verbinden".
 Start en Stop op de website (spatiebalk = stop) starten en stoppen de wagen op afstand.
