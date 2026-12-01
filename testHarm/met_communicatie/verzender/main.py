@@ -25,6 +25,9 @@ ACHTERUIT_AFSTAND = 9   # in cm, zoveel ruimte moet er vooruit zijn voordat de w
 MAX_ACHTERUIT_TIJD = 1500   # in ms, langer rijdt hij nooit achteruit (veiligheid)
 MAX_GEEN_ECHO = 3       # zoveel keer achter elkaar geen echo (-1) = niets in de buurt, dus ruimte genoeg
 
+display.off()       # display uit, zodat pinnen 3, 4 en 9 vrij zijn voor de sensoren
+motoren.stoppen()
+print('configured for flight')
 
 def achteruit_tot_ruimte():
     # rijdt achteruit tot de voorste sensor meer dan ACHTERUIT_AFSTAND cm ziet.
@@ -54,9 +57,7 @@ def achteruit_tot_ruimte():
     return True
 
 
-display.off()       # display uit, zodat pinnen 3, 4 en 9 vrij zijn voor de sensoren
-motoren.stoppen()
-print('configured for flight')
+
 
 while True:
     if button_a.was_pressed() and not uitvoeren:
