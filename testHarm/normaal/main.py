@@ -20,6 +20,38 @@ draai_start = 0         # moment waar het draaien begint om op verder te tellen
 MIN_DRAAITIJD = 300     # minimale tijd in ms dat de robot moet draaien
 DRAAI_AFSTAND = 10      # afstand in cm
 MOMENT_WEGHALEN = 500   # het aantal ms dat de wagen stopt om het moment uit de wagen te halen
+ACHTERUIT_AFSTAND = 9   # in cm, zoveel ruimte moet er vooruit zijn voordat de wagen gaat draaien
+MAX_ACHTERUIT_TIJD = 1500   # in ms, langer rijdt hij nooit achteruit (veiligheid)
+MAX_GEEN_ECHO = 3       # zoveel keer achter elkaar geen echo (-1) = niets in de buurt, dus ruimte genoeg
+
+
+def achteruit_tot_ruimte():
+    # rijdt achteruit tot de voorste sensor meer dan ACHTERUIT_AFSTAND cm ziet.
+    # is er al ruimte genoeg, dan rijdt hij niet achteruit.
+    # stopt ook na MAX_ACHTERUIT_TIJD ms, of als knop B wordt ingedrukt.
+    # geeft False terug als knop B is ingedrukt, anders True.
+    start = running_time()
+    geen_echo = 0       # telt hoe vaak achter elkaar er geen echo was
+    while running_time() - start < MAX_ACHTERUIT_TIJD:
+        if button_b.was_pressed():
+            motoren.stoppen()
+            return False
+        afstand = sensoren.afstand_vooruit()
+        if afstand < 0:
+            # geen echo: kan een losse misser zijn, pas na een paar keer achter elkaar geloven
+            geen_echo += 1
+            if geen_echo >= MAX_GEEN_ECHO:
+                break
+        else:
+            geen_echo = 0
+            if afstand > ACHTERUIT_AFSTAND:
+                break       # ruimte genoeg
+        motoren.achteruit()
+        sleep(20)       # even wachten zodat de echo van de vorige meting weg is
+    motoren.stoppen()
+    sleep(MOMENT_WEGHALEN)  # het moment er uit halen voordat hij gaat draaien
+    return True
+
 
 display.off()       # display uit, zodat pinnen 3, 4 en 9 vrij zijn voor de sensoren
 motoren.stoppen()
@@ -72,25 +104,25 @@ while True:
 
     # toestand 3: kruising, beide lijnsensoren zien een lijn en er wordt iets gekozen
     elif lijn_links == 1 and lijn_rechts == 1:
+        richting = None     # welke kant is vrij? None = geen van beide, dan rechtdoor
         if sensoren.afstand_rechts() >= DRAAI_AFSTAND:
-            motoren.stoppen()
-            sleep(MOMENT_WEGHALEN)
-            
-            while snensoren.afstand_vooruit () <= ACHTERUIT_AFSTAND:
-                motoren.achteruit()
-                sleep(60)
-            motoren.stoppen
-            sleep(MOMENT_WEGHALEN)
-            
-            draaien = 'rechts_draaien'
-            draai_start = running_time()    # onthoud wanneer het draaien begon
-            motoren.rechts_draaien()
+            richting = 'rechts_draaien'
         elif sensoren.afstand_links() >= DRAAI_AFSTAND:   # afstand_links alleen meten als rechts dicht is
+            richting = 'links_draaien'
+
+        if richting:
+            # eerst stilstaan, dan achteruit tot er ruimte is om op de plek te draaien
             motoren.stoppen()
             sleep(MOMENT_WEGHALEN)
-            draaien = 'links_draaien'
+            if not achteruit_tot_ruimte():
+                uitvoeren = False   # knop B tijdens achteruit rijden: helemaal stoppen
+                continue
+            draaien = richting
             draai_start = running_time()    # onthoud wanneer het draaien begon
-            motoren.links_draaien()
+            if draaien == 'rechts_draaien':
+                motoren.rechts_draaien()
+            else:
+                motoren.links_draaien()
         else:
             motoren.vooruit()
 

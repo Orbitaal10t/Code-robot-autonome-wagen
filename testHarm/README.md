@@ -1,8 +1,9 @@
 # testHarm
 
 Er zijn twee versies:
-- `normaal/` - de wagen zonder radio, precies zoals voordat de communicatie erin kwam (commit acdae7b). **Hierin passen we de code aan.**
-- `met_communicatie/` - de wagen met radio naar de computer (htools.nl/robot). Wordt pas bijgewerkt als we met radio gaan testen.
+- `normaal/` - de wagen zonder radio. **Hierin passen we de code aan.**
+- `met_communicatie/` - de wagen met radio naar de computer (htools.nl/robot). `verzender/` is een kopie van `normaal/`
+  met alleen de regel `import communicatie` in `main.py` erbij. Bijwerken = kopiëren (zie hieronder).
 
 Elke map heeft een `.hex`: sleep die naar de micro:bit (of open hem in python.microbit.org), dan staan alle bestanden er in een keer op.
 
@@ -10,14 +11,38 @@ Elke map heeft een `.hex`: sleep die naar de micro:bit (of open hem in python.mi
 `test_harm.hex`, of zet `main.py`, `sensoren.py` en `motoren.py` op de micro:bit.
 Knop A = start, knop B = stop.
 
+### Kruising en achteruit rijden
+Ziet de wagen een kruising (beide lijnsensoren) en is rechts (of anders links) vrij (`DRAAI_AFSTAND`), dan:
+1. stoppen en `MOMENT_WEGHALEN` ms wachten
+2. achteruit (`achteruit_tot_ruimte()` in `main.py`) tot de voorste sensor meer dan `ACHTERUIT_AFSTAND` cm ziet.
+   Is er al genoeg ruimte, dan rijdt hij niet achteruit. Hij stopt ook na `MAX_ACHTERUIT_TIJD` ms,
+   na `MAX_GEEN_ECHO` keer achter elkaar geen echo (= niets in de buurt), of met knop B
+3. weer stoppen, wachten, en dan op de plek draaien tot de lijn terug is (toestand 1)
+
+Snelheid achteruit: `ACHTERUIT_PROCENT` in `motoren.py`.
+
 # met_communicatie
 
 ## verzender (micro:bit in de wagen)
-`verzender/wagen_met_radio.hex`, of zet alle vier de bestanden op de micro:bit in de wagen:
-- `main.py` - de toestanden en het rijden
-- `sensoren.py` - lijnsensoren en ultrasoon sensoren
-- `motoren.py` - motoren aansturen
-- `communicatie.py` - stuurt 5x per seconde de metingen via de radio
+`verzender/wagen_met_radio.hex` (alleen micro:bit **V2**), of zet alle vier de bestanden op de micro:bit in de wagen:
+- `main.py`, `sensoren.py`, `motoren.py` - kopie van `normaal/`, in `main.py` alleen `import communicatie` erbij
+- `communicatie.py` - de radio: metingen, logregels en START/STOP
+
+Samen bijna 18 kB, het bestandssysteem van de micro:bit heeft ongeveer 20 kB. Er is dus weinig ruimte over.
+
+### Bijwerken als `normaal/` verandert
+Kopieer `main.py`, `sensoren.py` en `motoren.py` uit `normaal/` naar `verzender/`, zet in `main.py` weer
+`import communicatie` onder `import motoren`, en maak een nieuwe .hex (python.microbit.org: bestanden openen, "Save").
+`communicatie.py` hoeft niet mee te veranderen, zolang `main.py` de namen `uitvoeren`, `draaien`,
+`button_a`/`button_b` en de toestanden bovenin houdt.
+
+### Hoe communicatie.py werkt zonder de andere bestanden te veranderen
+- `button_a`/`button_b` in `main.py` worden "slimme knoppen". `main.py` vraagt elke ronde `button_a.was_pressed()`;
+  dan leest `communicatie.py` de radio en verstuurt hij een bericht als het tijd is. START/STOP van de website telt
+  als knop A/B. Ook tijdens achteruit rijden (die lus vraagt `button_b`) gaan er berichten uit en werkt STOP.
+- De functies in `sensoren.py` en `motoren.py` krijgen een "jasje": ze doen hetzelfde, maar onthouden wat ze meten of doen.
+- `uitvoeren` en `draaien` leest hij direct uit `main.py`.
+- Een radiofout laat de wagen nooit stoppen (try/except).
 
 ## ontvanger (micro:bit aan de computer)
 Zet `ontvanger/ontvanger.hex` (of alleen `ontvanger/main.py`) op de tweede micro:bit en laat hem met USB aan de computer zitten.
@@ -45,4 +70,18 @@ Groep 42, kanaal 7 (in `communicatie.py` en `ontvanger/main.py` gelijk houden).
 Voorbeeld: `AW,57,1,-,vooruit,0,0,23,-,-`
 - afstanden in hele cm, `999` = buiten bereik (verder dan ca. 51 cm), `-` = niet gemeten
 - de ontvanger zet de signaalsterkte (dBm) er achteraan
+
+## Logregels
+Als de wagen in een andere toestand komt, stuurt hij `AT,<tekst>`; de namen komen uit het commentaar bovenin `main.py`.
+Te zien op de website bij "Ruwe berichten", en via USB als de wagen aan de pc zit. Voorbeeld:
+```
+Gestart via website
+4. lijnen volgen
+3. kruising -> achteruit tot 9 cm, rechts afslaan (vooruit 6 cm, rechts 30 cm, links -)
+1. draaien
+1. draaien -> lijn gevonden, klaar met draaien
+2. stoppen (vooruit geen echo)
+Gestopt met knop B
+```
+Radio-berichtlengte is 128 (in `communicatie.py` en `ontvanger/main.py`).
 

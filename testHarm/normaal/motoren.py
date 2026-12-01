@@ -17,12 +17,14 @@ FREQUENTIE = 500        # in Hz
 SNEL_PROCENT = 60       # normaal vooruit
 BIJSTUREN_PROCENT = 30  # langzame kant bij bijsturen
 DRAAIEN_PROCENT = 30    # snelheid bij draaien op de plek
+ACHTERUIT_PROCENT = 30  # snelheid bij achteruit rijden (rustig, er staat een muur voor)
 
 # omrekeningen:
 # omrekenen van duty-cycle in % naar PWM-waarde (0 t/m 1023)
 SNEL = SNEL_PROCENT * 1023 // 100
 BIJSTUREN = BIJSTUREN_PROCENT * 1023 // 100
 DRAAIEN = DRAAIEN_PROCENT * 1023 // 100
+ACHTERUIT = ACHTERUIT_PROCENT * 1023 // 100
 # van frequentie naar periode in microseconden
 periode = 1000000 // FREQUENTIE
 
@@ -59,3 +61,7 @@ def rechts_draaien():
 def links_draaien():
     # rechts vooruit, links achteruit: draaien op de plek naar links
     motoren(DRAAIEN, 0, 0, DRAAIEN)
+
+def achteruit():
+    # beide wielen achteruit: recht achteruit rijden
+    motoren(0, 0, ACHTERUIT, ACHTERUIT)
