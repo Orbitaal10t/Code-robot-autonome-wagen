@@ -2,6 +2,7 @@
 # deze micro:bit zit met USB aan de computer.
 # 1. hij vangt de radioberichten van de wagen op en stuurt ze via USB door
 #    naar de website htools.nl/robot.
+#    AW = metingen (5x per seconde), AT = logregel (in welke stap van main.py de wagen zit).
 # 2. stuurt de website START of STOP, dan zendt hij dat via de radio naar de wagen.
 # op het display: knipperende stip = er komen berichten binnen, kruis = niets van de wagen.
 
@@ -12,7 +13,7 @@ import radio
 RADIO_GROEP = 42
 RADIO_KANAAL = 7
 
-radio.config(group=RADIO_GROEP, channel=RADIO_KANAAL, length=64, power=7)
+radio.config(group=RADIO_GROEP, channel=RADIO_KANAAL, length=128, power=7)   # 128: logregels zijn langer dan 64
 radio.on()
 
 laatste_bericht = 0     # moment van het laatst ontvangen bericht
@@ -45,6 +46,10 @@ while True:
             stip_aan = not stip_aan
             display.clear()
             display.set_pixel(2, 2, 9 if stip_aan else 3)
+
+        elif tekst.startswith('AT,'):
+            # logregel van de wagen, zo doorsturen (staat op de website bij "Ruwe berichten")
+            print(tekst)
 
     # ---- 2. USB van de website -> radio naar de wagen ----
     if uart.any():

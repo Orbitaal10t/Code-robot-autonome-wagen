@@ -34,6 +34,23 @@ Groep 42, kanaal 7 (in `verzender/communicatie.py` en `ontvanger/main.py` gelijk
   (lijst `WEBSITE_NAAM` in communicatie.py)
 - de ontvanger zet de signaalsterkte (dBm) er achteraan
 
+## Logregels (stappen)
+Zodra de wagen in een andere stap van `main.py` komt, stuurt hij een regel `AT,<tekst>`.
+De tekst komt uit het commentaar in `main.py` (`# 1. ...` t/m `# 6. ...`, zonder het stuk tussen haakjes),
+aangevuld met wat er gebeurde. Te zien op de website onder "Ruwe berichten", en via USB als de wagen aan de pc zit.
+
+```
+Gestart via website
+6. Normaal lijnvolgen
+5. Kruispunt of bocht voor een muur -> rechts afslaan (vooruit 25 cm, rechts 25 cm, links 25 cm)
+1. Rechtsom draaien tot de lijn wordt geraakt
+1. Rechtsom draaien tot de lijn wordt geraakt -> lijn gevonden, klaar met draaien
+3. Rechtzetten na een rechterbocht
+Noodstop: obstakel vooruit (geen echo)
+Gestopt met knop B
+```
+Radio-berichtlengte is 128 (in `communicatie.py` en `ontvanger/main.py`), de ontvanger uit testHarm (64) laat deze regels vallen.
+
 ## Pinnen (deze code)
 | Onderdeel | Pin(nen) |
 |---|---|

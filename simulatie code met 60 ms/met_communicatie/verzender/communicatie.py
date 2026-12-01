@@ -4,6 +4,9 @@
 #
 # - stuurt 5x per seconde naar de micro:bit aan de computer wat de wagen doet
 #   (te zien op htools.nl/robot)
+# - stuurt een logregel zodra de wagen in een andere stap van main.py komt,
+#   met de tekst uit het commentaar van main.py (bijv. "5. Kruispunt of bocht
+#   voor een muur -> rechts afslaan"). Te zien bij "Ruwe berichten".
 # - luistert of de website START of STOP stuurt, en doet dan alsof
 #   knop A (start) of knop B (stop) is ingedrukt
 #
@@ -15,7 +18,8 @@
 # meer hoeft er niet. Waarom die ene regel wel nodig is: een micro:bit start
 # alleen main.py vanzelf, een bestand dat niemand importeert draait nooit.
 # nieuwe versie van main/sensoren/motoren? kopieer ze hierheen en zet die regel
-# er weer in. communicatie.py zelf hoeft dan niet mee te veranderen.
+# er weer in. communicatie.py zelf hoeft dan niet mee te veranderen, zolang de
+# stappen in main.py dezelfde blijven.
 #
 # hoe het werkt (zonder de andere bestanden te veranderen):
 # - knop A en B in main.py worden vervangen door "slimme knoppen". main.py vraagt
@@ -23,8 +27,8 @@
 #   en verstuurt hij een bericht als het tijd is.
 # - de functies in sensoren.py en motoren.py krijgen een "jasje": ze doen precies
 #   hetzelfde als eerst, maar onthouden ook wat ze gemeten of gedaan hebben.
-# - of de wagen rijdt en of hij draait, leest hij direct uit main.py
-#   (uitvoeren, draaien_rechts, draaien_links).
+# - of de wagen rijdt, draait of uitlijnt, leest hij direct uit main.py
+#   (uitvoeren, draaien_rechts, draaien_links, uitlijnen_na_rechts, uitlijnen_na_links).
 
 import microbit
 import radio
@@ -35,6 +39,7 @@ import __main__ as hoofdprogramma      # het draaiende main.py zelf
 # in te vullen waardes (moeten gelijk zijn aan die in de ontvanger!):
 RADIO_GROEP = 42        # 0 t/m 255, eigen nummer zodat andere groepen ons niet storen
 RADIO_KANAAL = 7        # 0 t/m 83
+RADIO_LENGTE = 128      # maximale berichtlengte in bytes, logregels zijn langer dan 64
 INTERVAL = 200          # ms tussen twee berichten, 200 ms = 5x per seconde
 
 # acties die de website niet kent, vertalen naar de dichtstbijzijnde die hij wel kent
@@ -47,9 +52,8 @@ WEBSITE_NAAM = {
     'uitlijnen_rechts': 'rechts_bijsturen',
 }
 
-# radio aanzetten
-# length = maximale berichtlengte in bytes, power = zendvermogen 0 t/m 7
-radio.config(group=RADIO_GROEP, channel=RADIO_KANAAL, length=64, power=6)
+# radio aanzetten, power = zendvermogen 0 t/m 7
+radio.config(group=RADIO_GROEP, channel=RADIO_KANAAL, length=RADIO_LENGTE, power=6)
 radio.on()
 
 laatste_bericht = 0     # moment (ms) waarop het laatste bericht verstuurd is
@@ -73,27 +77,147 @@ echte_rechts = sensoren.afstand_rechts
 echte_links = sensoren.afstand_links
 
 
+# ---------- logregels: teksten uit main.py ----------
+
+def zonder_haakjes(tekst):
+    # "1. Rechtsom draaien (minimaal 250 ms) tot ..." -> "1. Rechtsom draaien tot ..."
+    # houdt de logregel kort genoeg voor de radio
+    while '(' in tekst and ')' in tekst:
+        begin = tekst.index('(')
+        eind = tekst.index(')', begin) if ')' in tekst[begin:] else len(tekst) - 1
+        tekst = tekst[:begin].rstrip() + ' ' + tekst[eind + 1:].lstrip()
+    return tekst.strip()
+
+def lees_stappen():
+    # zoekt in main.py de commentaarregels "# 1. ..." t/m "# 9. ..." en onthoudt die,
+    # zo komt de tekst in het log altijd overeen met wat er in main.py staat
+    teksten = {
+        1: '1. Rechtsom draaien tot de lijn wordt geraakt',
+        2: '2. Linksom draaien tot de lijn wordt geraakt',
+        3: '3. Rechtzetten na een rechterbocht',
+        4: '4. Rechtzetten na een linkerbocht',
+        5: '5. Kruispunt of bocht voor een muur',
+        6: '6. Normaal lijnvolgen',
+    }
+    try:
+        with open('main.py') as bestand:
+            for regel in bestand:
+                regel = regel.strip()
+                if not regel.startswith('#'):
+                    continue
+                tekst = regel[1:].strip()
+                if len(tekst) > 3 and tekst[0] in '123456789' and tekst[1] == '.':
+                    teksten[int(tekst[0])] = zonder_haakjes(tekst).rstrip('.')
+    except OSError:
+        pass        # main.py niet te lezen, dan de standaardteksten hierboven
+    return teksten
+
+STAPPEN = lees_stappen()
+
+# wat er deze ronde van main.py gebeurt
+ronde_nieuw = False     # True = er is een nieuwe ronde begonnen, nog geen motoractie gezien
+ronde_stap = None       # 1 t/m 6, 'noodstop' of None (wagen rijdt niet)
+ronde_acties = []       # motoracties van deze ronde, in volgorde
+ronde_lijn = (0, 0)     # lijnsensoren deze ronde
+ronde_vooruit = None    # afstanden deze ronde
+ronde_rechts = None
+ronde_links = None
+laatste_log = ''        # laatst verstuurde logregel, alleen bij verandering opnieuw sturen
+
+
+def stuur_log(tekst):
+    # logregel via de radio (ontvanger -> website) en via USB als de wagen aan de pc zit
+    global laatste_log
+    laatste_log = tekst
+    print(tekst)
+    radio.send('AT,' + tekst[:RADIO_LENGTE - 6])
+
+def cm(afstand):
+    if afstand is None:
+        return '-'
+    if afstand <= 0:
+        return 'geen echo'
+    return str(int(afstand)) + ' cm'
+
+def bepaal_stap(eerste_actie):
+    # zelfde volgorde als de if/elif in main.py
+    if getattr(hoofdprogramma, 'draaien_rechts', False):
+        return 1
+    if getattr(hoofdprogramma, 'draaien_links', False):
+        return 2
+    if getattr(hoofdprogramma, 'uitlijnen_na_rechts', False):
+        return 3
+    if getattr(hoofdprogramma, 'uitlijnen_na_links', False):
+        return 4
+    if ronde_lijn == (1, 1):
+        return 5
+    if eerste_actie == 'remmen':
+        return 'noodstop'      # "elif AV <= AFSTAND_STOP" in main.py
+    return 6
+
+def ronde_tekst():
+    # maakt van wat er deze ronde gebeurde een leesbare regel
+    stap = ronde_stap
+    if stap == 'noodstop':
+        return 'Noodstop: obstakel vooruit (' + cm(ronde_vooruit) + ')'
+    tekst = STAPPEN.get(stap, str(stap))
+    if stap in (1, 2) and 'remmen' in ronde_acties:
+        tekst += ' -> lijn gevonden, klaar met draaien'
+    elif stap in (3, 4) and 'remmen' in ronde_acties:
+        tekst += ' -> recht, klaar met uitlijnen'
+    elif stap == 5:
+        if 'rechts_draaien' in ronde_acties:
+            keuze = 'rechts afslaan'
+        elif 'links_draaien' in ronde_acties:
+            keuze = 'links afslaan'
+        elif 'remmen' in ronde_acties:
+            keuze = 'stoppen, obstakel vooruit'
+        else:
+            keuze = 'rechtdoor'
+        tekst += ' -> ' + keuze + ' (vooruit ' + cm(ronde_vooruit) + ', rechts ' + \
+            cm(ronde_rechts) + ', links ' + cm(ronde_links) + ')'
+    return tekst
+
+def nieuwe_ronde():
+    # vorige ronde afsluiten (logregel als de stap veranderd is) en een nieuwe beginnen
+    global ronde_nieuw, ronde_stap, ronde_acties, ronde_vooruit, ronde_rechts, ronde_links
+    if ronde_stap is not None:
+        tekst = ronde_tekst()
+        if tekst != laatste_log:
+            stuur_log(tekst)
+    ronde_nieuw = True
+    ronde_stap = None
+    ronde_acties = []
+    ronde_vooruit = None
+    ronde_rechts = None
+    ronde_links = None
+
+
 # ---------- sensoren: zelfde meting, maar onthouden ----------
 
 def meet_lijnsensoren():
-    global lijn_links, lijn_rechts
+    global lijn_links, lijn_rechts, ronde_lijn
     knoppen_vervangen()     # vangnet als "import communicatie" te hoog in main.py staat
     lijn_links, lijn_rechts = echte_lijnsensoren()
+    ronde_lijn = (lijn_links, lijn_rechts)
     return lijn_links, lijn_rechts
 
 def afstand_vooruit():
-    global vooruit
+    global vooruit, ronde_vooruit
     vooruit = echte_vooruit()
+    ronde_vooruit = vooruit
     return vooruit
 
 def afstand_rechts():
-    global rechts
+    global rechts, ronde_rechts
     rechts = echte_rechts()
+    ronde_rechts = rechts
     return rechts
 
 def afstand_links():
-    global links
+    global links, ronde_links
     links = echte_links()
+    ronde_links = links
     return links
 
 sensoren.meet_lijnsensoren = meet_lijnsensoren
@@ -106,9 +230,14 @@ sensoren.afstand_links = afstand_links
 
 def maak_jasje(naam, functie):
     def jasje(*args):
-        global actie, diepte
+        global actie, diepte, ronde_nieuw, ronde_stap
         if diepte == 0:
             actie = naam
+            ronde_acties.append(naam)
+            # eerste motoractie van een ronde: nu is te zien in welke stap main.py zit
+            if ronde_nieuw and rijdt():
+                ronde_nieuw = False
+                ronde_stap = bepaal_stap(naam)
         diepte += 1
         try:
             return functie(*args)
@@ -134,19 +263,27 @@ for naam in dir(motoren):
 class SlimmeKnop:
     # gedraagt zich als button_a / button_b, maar telt een opdracht van de website
     # mee als een druk op de knop
-    def __init__(self, echte_knop, mijn_opdracht):
+    def __init__(self, echte_knop, mijn_opdracht, knopnaam):
         self.echte_knop = echte_knop
         self.mijn_opdracht = mijn_opdracht
+        self.knopnaam = knopnaam
 
     def was_pressed(self):
         global opdracht, rijdt_zelf
+        if self.mijn_opdracht == 'START':
+            nieuwe_ronde()                      # main.py vraagt knop A als eerste in elke ronde
         bijwerken()                             # radio lezen en evt. bericht sturen
         gedrukt = self.echte_knop.was_pressed() # altijd uitlezen, anders blijft een oude druk hangen
+        door = 'met ' + self.knopnaam
         if opdracht == self.mijn_opdracht:
             opdracht = None
             gedrukt = True
+            door = 'via website'
         if gedrukt:
-            rijdt_zelf = (self.mijn_opdracht == 'START')
+            start = (self.mijn_opdracht == 'START')
+            if start != rijdt():                # alleen loggen als er echt iets verandert
+                stuur_log(('Gestart ' if start else 'Gestopt ') + door)
+            rijdt_zelf = start
         return gedrukt
 
     def is_pressed(self):
@@ -155,8 +292,8 @@ class SlimmeKnop:
     def get_presses(self):
         return self.echte_knop.get_presses()
 
-knop_a = SlimmeKnop(microbit.button_a, 'START')
-knop_b = SlimmeKnop(microbit.button_b, 'STOP')
+knop_a = SlimmeKnop(microbit.button_a, 'START', 'knop A')
+knop_b = SlimmeKnop(microbit.button_b, 'STOP', 'knop B')
 
 def knoppen_vervangen():
     # main.py heeft button_a en button_b uit "from microbit import *", die vervangen we.
@@ -259,3 +396,6 @@ def bijwerken():
         if not fout_gemeld:
             print('communicatie fout:', fout)
             fout_gemeld = True
+
+
+stuur_log('Wagen aan, wacht op start (knop A of website)')
