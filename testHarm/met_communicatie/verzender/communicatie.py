@@ -82,7 +82,7 @@ def bepaal_stap():
     # zelfde volgorde als de if/elif in main.py
     if getattr(hoofd, 'draaien', None):
         return 1
-    if ronde_v is not None and ronde_v <= STOP_AFSTAND:
+    if ronde_v is not None and 0 <= ronde_v <= STOP_AFSTAND:
         return 2
     if ronde_lijn == (1, 1):
         return 3

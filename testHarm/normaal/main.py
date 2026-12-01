@@ -101,7 +101,8 @@ while True:
             motoren.links_draaien()
 
     # toestand 2: stoppen, stopt voor obstakel, voor slagboom én veiligheid
-    elif afstand_vooruit <= 4:
+    # alleen bij een echte meting: -1 (geen echo) = niets binnen 51 cm, dan gewoon doorrijden
+    elif 0 <= afstand_vooruit <= 4:
         motoren.stoppen()
 
     # toestand 3: kruising, beide lijnsensoren zien een lijn en er wordt iets gekozen
