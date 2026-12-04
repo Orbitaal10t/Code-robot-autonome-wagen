@@ -1,5 +1,36 @@
 # testHarm
 
+## V2 (nieuwe hardware, alles via I2C)
+`V2/wagen_V2.hex` (alleen micro:bit **V2**), of zet `main.py`, `motoren.py`, `lijnsensoren.py` en `tof.py` op de micro:bit.
+Knop A = kalibreren (eerste keer) en start, knop B = stop. Display: pijl = klaar, K = kalibreren, T = een ToF start niet.
+
+Zet de wagen bij de start met de middelste lijnsensor op de lijn: bij kalibreren draait hij even heen en weer.
+
+| Onderdeel | Aansluiting |
+|---|---|
+| ADS1115 (0x48) | SCL pin19, SDA pin20, ADDR naar GND |
+| TCRT5000 links / midden / rechts (A0) | ADS1115 A0 / A1 / A2, 14 mm hart op hart |
+| PCA9548A multiplexer (0x70) | SCL pin19, SDA pin20, A0/A1/A2 naar GND |
+| VL53L0X links / voor / rechts (0x29) | multiplexer kanaal 0 / 1 / 2 |
+| Motor rechts vooruit / achteruit | pin12 / pin8 |
+| Motor links vooruit / achteruit | pin16 / pin0 |
+
+Bij elk kruis (alle drie de lijnsensoren zwart) kiest hij met de rechterhandregel: rechts vrij, anders rechtdoor,
+anders links, anders omkeren. Vrij = verder dan `VRIJ_AFSTAND` cm. Draaien stopt als de middelste sensor de nieuwe lijn ziet.
+
+Instellen (bovenin `main.py`): eerst `KP` laag en `BASIS_PROCENT` rustig, dan `KP` omhoog tot hij gaat slingeren en een kwart terug.
+Is zwart bij jullie sensoren een lagere waarde dan wit, zet dan `ZWART_IS_HOOG = False` in `lijnsensoren.py`.
+
+Test of de I2C-bus werkt (verwacht `0x48` en `0x70`, en per kanaal `0x29`):
+```python
+from microbit import *
+print("bus:", [hex(a) for a in i2c.scan()])
+for kanaal in range(3):
+    i2c.write(0x70, bytes([1 << kanaal]))
+    print("kanaal", kanaal, [hex(a) for a in i2c.scan()])
+```
+
+## Oude hardware
 Er zijn twee versies:
 - `normaal/` - de wagen zonder radio. **Hierin passen we de code aan.**
 - `met_communicatie/` - de wagen met radio naar de computer (htools.nl/robot). `verzender/` is een kopie van `normaal/`
