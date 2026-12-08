@@ -16,9 +16,12 @@ Zet de wagen bij de start met de middelste lijnsensor op de lijn: bij kalibreren
 | Motor links vooruit / achteruit | pin16 / pin0 |
 
 Bij elk kruis (alle drie de lijnsensoren zwart) kiest hij met de rechterhandregel: rechts vrij, anders rechtdoor,
-anders links, anders omkeren. Vrij = verder dan `VRIJ_AFSTAND` cm. Draaien stopt als de middelste sensor de nieuwe lijn ziet.
+anders links, anders omkeren. Vrij = verder dan `VRIJ_AFSTAND` mm. Draaien stopt als de middelste sensor de nieuwe lijn ziet.
 
 Instellen (bovenin `main.py`): eerst `KP` laag en `BASIS_PROCENT` rustig, dan `KP` omhoog tot hij gaat slingeren en een kwart terug.
+ToF-afstanden zijn in mm. `tof.afstand()` geeft `9999` = niets binnen ca. 1,2 m, `-1` = sensor antwoordt niet, `-2` = sensor keurt zijn eigen meting af.
+`TOF_MEETTIJD` in `main.py` (50 ms) en in `sensortest/main.py` (200 ms = nauwkeurigste stand): langer meten is nauwkeuriger maar trager.
+De offset per sensor (`OFFSET` in `tof.py`) bepaal je met een witte kaart op bekende afstand op htools.nl/testrobot.
 Is zwart bij jullie sensoren een lagere waarde dan wit, zet dan `ZWART_IS_HOOG = False` in `lijnsensoren.py`.
 
 Test of de I2C-bus werkt (verwacht `0x48` en `0x70`, en per kanaal `0x29`):

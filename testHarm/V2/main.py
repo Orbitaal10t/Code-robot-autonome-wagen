@@ -21,8 +21,9 @@ ZOEK_PROCENT = 30       # snelheid draaien als de lijn kwijt is
 ZWART = 0.6             # boven deze waarde ziet een sensor zwart
 WIT = 0.3               # onder deze waarde ziet een sensor wit
 KWIJT_GRENS = 0.15      # L + M + R hieronder = lijn kwijt
-STOP_AFSTAND = 5        # in cm, dichterbij dan dit vooruit = stoppen
-VRIJ_AFSTAND = 20       # in cm, verder dan dit = daar is een gang
+STOP_AFSTAND = 50       # in mm, dichterbij dan dit vooruit = stoppen
+VRIJ_AFSTAND = 200      # in mm, verder dan dit = daar is een gang
+TOF_MEETTIJD = 50       # in ms per meting: langer = nauwkeuriger, maar trager bij stoppen
 DOOR_RIJ_TIJD = 150     # in ms, na het kruis doorrijden tot de as boven het kruis staat
 MOMENT_WEGHALEN = 300   # in ms stilstaan voor meten en draaien
 MIN_DRAAITIJD = 200     # in ms, zo lang eerst draaien voordat een lijn telt
@@ -107,7 +108,7 @@ def kruis_keuze():
 
 # opstarten
 motoren.stoppen()
-fout = tof.opstarten_alle()
+fout = tof.opstarten_alle(TOF_MEETTIJD)
 if len(fout) > 0:
     print('ToF start niet op kanaal:', fout)
     display.show('T')
@@ -167,7 +168,7 @@ while True:
 
     # 2. stoppen (alleen bij een echte meting)
     elif voor >= 0 and voor < STOP_AFSTAND:
-        meld('2. stoppen (vooruit ' + str(voor) + ' cm)')
+        meld('2. stoppen (vooruit ' + str(voor) + ' mm)')
         motoren.stoppen()
 
     # 3. kruis

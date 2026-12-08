@@ -13,8 +13,12 @@ LINKS = 0
 VOOR = 1
 RECHTS = 2
 
-BUITEN_BEREIK = 999     # niets gezien binnen ca. 120 cm
+# in te vullen waardes:
+OFFSET = [0, 0, 0]      # in mm per sensor (links, voor, rechts), bepalen op htools.nl/testrobot
+
+BUITEN_BEREIK = 9999    # niets gezien binnen ca. 1,2 m
 GEEN_METING = -1        # sensor antwoordt niet
+ONGELDIG = -2           # sensor meldt zelf dat de meting niet klopt
 
 stop_variabele = [0, 0, 0]
 laatste = [GEEN_METING, GEEN_METING, GEEN_METING]
@@ -71,7 +75,80 @@ def referentie_meting(vhv_byte):
     return gelukt
 
 
-def opstarten(kanaal):
+def lees_16(register):
+    i2c.write(TOF_ADRES, bytes([register]), repeat=True)
+    data = i2c.read(TOF_ADRES, 2)
+    return (data[0] << 8) | data[1]
+
+
+def macro_periode_ns(vcsel_periode):
+    return (2304 * vcsel_periode * 1655 + 500) // 1000
+
+
+def timeout_naar_us(mclks, vcsel_periode):
+    return (mclks * macro_periode_ns(vcsel_periode) + 500) // 1000
+
+
+def us_naar_timeout(us, vcsel_periode):
+    periode = macro_periode_ns(vcsel_periode)
+    return (us * 1000 + periode // 2) // periode
+
+
+def timeout_ontcijferen(waarde):
+    return ((waarde & 0xFF) << ((waarde & 0xFF00) >> 8)) + 1
+
+
+def timeout_coderen(mclks):
+    if mclks <= 0:
+        return 0
+    laag = mclks - 1
+    hoog = 0
+    while laag > 0xFF:
+        laag = laag >> 1
+        hoog = hoog + 1
+    return (hoog << 8) | laag
+
+
+def meettijd_instellen(budget_us):
+    # langere meettijd = nauwkeuriger maar minder metingen per seconde
+    stappen = lees(0x01)
+    tcc = (stappen >> 4) & 1
+    dss = (stappen >> 3) & 1
+    msrc = (stappen >> 2) & 1
+    pre_range = (stappen >> 6) & 1
+    final_range = (stappen >> 7) & 1
+
+    pre_vcsel = (lees(0x50) + 1) << 1
+    final_vcsel = (lees(0x70) + 1) << 1
+    msrc_us = timeout_naar_us(lees(0x46) + 1, pre_vcsel)
+    pre_range_mclks = timeout_ontcijferen(lees_16(0x51))
+    pre_range_us = timeout_naar_us(pre_range_mclks, pre_vcsel)
+
+    gebruikt = 1910 + 960
+    if tcc:
+        gebruikt = gebruikt + msrc_us + 590
+    if dss:
+        gebruikt = gebruikt + 2 * (msrc_us + 690)
+    elif msrc:
+        gebruikt = gebruikt + msrc_us + 660
+    if pre_range:
+        gebruikt = gebruikt + pre_range_us + 660
+    if not final_range:
+        return True
+
+    gebruikt = gebruikt + 550
+    if gebruikt > budget_us:
+        return False
+    final_mclks = us_naar_timeout(budget_us - gebruikt, final_vcsel)
+    if pre_range:
+        final_mclks = final_mclks + pre_range_mclks
+    code = timeout_coderen(final_mclks)
+    schrijf(0x71, code >> 8)
+    schrijf(0x72, code & 0xFF)
+    return True
+
+
+def opstarten(kanaal, meettijd_ms):
     # zet één VL53L0X klaar en start continu meten, geeft False bij een fout
     kies_kanaal(kanaal)
 
@@ -147,6 +224,10 @@ def opstarten(kanaal):
     schrijf(0x84, lees(0x84) & ~0x10)
     schrijf(0x0B, 0x01)
 
+    schrijf(0x01, 0xE8)
+    if not meettijd_instellen(meettijd_ms * 1000):
+        return False
+
     # referentie-kalibratie
     schrijf(0x01, 0x01)
     if not referentie_meting(0x40):
@@ -168,12 +249,13 @@ def opstarten(kanaal):
     return True
 
 
-def opstarten_alle():
+def opstarten_alle(meettijd_ms):
+    # meettijd 33 ms = standaard, 200 ms = zo nauwkeurig mogelijk
     # geeft een lijst met kanalen die niet opstarten
     fout = []
     for kanaal in [LINKS, VOOR, RECHTS]:
         try:
-            gelukt = opstarten(kanaal)
+            gelukt = opstarten(kanaal, meettijd_ms)
         except OSError:
             gelukt = False
         if not gelukt:
@@ -182,21 +264,24 @@ def opstarten_alle():
 
 
 def afstand(kanaal):
-    # afstand in cm; is er nog geen nieuwe meting, dan de vorige
+    # afstand in mm; is er nog geen nieuwe meting, dan de vorige
     try:
         kies_kanaal(kanaal)
         if lees(0x13) & 0x07 == 0:
             return laatste[kanaal]
-        i2c.write(TOF_ADRES, bytes([0x1E]), repeat=True)
-        data = i2c.read(TOF_ADRES, 2)
+        i2c.write(TOF_ADRES, bytes([0x14]), repeat=True)
+        data = i2c.read(TOF_ADRES, 12)
         schrijf(0x0B, 0x01)
     except OSError:
         laatste[kanaal] = GEEN_METING
         return GEEN_METING
 
-    mm = (data[0] << 8) | data[1]
+    status = (data[0] >> 3) & 0x0F       # 11 = goede meting
+    mm = (data[10] << 8) | data[11]
     if mm >= 8000:
         laatste[kanaal] = BUITEN_BEREIK
+    elif status != 11:
+        laatste[kanaal] = ONGELDIG
     else:
-        laatste[kanaal] = mm // 10
+        laatste[kanaal] = mm + OFFSET[kanaal]
     return laatste[kanaal]
