@@ -30,6 +30,10 @@ for kanaal in range(3):
     print("kanaal", kanaal, [hex(a) for a in i2c.scan()])
 ```
 
+### Sensortest
+`V2/sensortest/sensortest_V2.hex`: stuurt alle sensorwaardes via USB naar [htools.nl/testrobot](https://htools.nl/testrobot), motoren blijven uit.
+Daar zie je de I2C-scan, elke lijnsensor en ToF apart, en de lijnpositie met wat de P-regeling zou sturen.
+
 ## Oude hardware
 Er zijn twee versies:
 - `normaal/` - de wagen zonder radio. **Hierin passen we de code aan.**
